@@ -946,7 +946,8 @@ var EVENT={
     var MB=$('memories'),pics=EVENT.memories||[],live=[],order=[],oi=0,nextAt=0,last=0,zone=null;
     if(!pics.length)return function(){};
     pics.forEach(function(s){var im=new Image();im.src=s});
-    function maxN(){return innerWidth<=820?3:innerWidth<=1180?4:5}
+    /* bubbles are big, so only a few at a time */
+    function maxN(){return innerWidth<=820?2:innerWidth<=1180?3:4}
     function rand(a,b){return a+Math.random()*(b-a)}
     function nextPic(){
       var onScreen=live.map(function(b){return b.pic});
@@ -957,27 +958,28 @@ var EVENT={
     /* horizontal band the bubbles may use: right of the depth gauge, left of the About card (phones: full width, behind the sheet) */
     function getZone(){
       var W=innerWidth,H=innerHeight;
-      if(W<=820)return {L:16,R:W-16,H:H,s:.72};
+      if(W<=820)return {L:16,R:W-16,H:H,s:.6};
       var g=$('gauge'),gl=g.offsetParent?g.getBoundingClientRect().left+(W<=1180?60:150):24,card=$('p-about').getBoundingClientRect();
       return {L:gl,R:Math.max(gl+160,card.left-24),H:H,s:Math.min(1,H/820)}}
     addEventListener('resize',function(){zone=null});
     /* pixel bubble art: N×N grid of cells; disc clips the photo, outer cells form a white rim, upper-left arc is the shine */
-    var PX=6,uid=0;
+    var PX=5,uid=0;
     function cells(N,test){var d='',r=N/2;for(var y=0;y<N;y++)for(var x=0;x<N;x++){var dx=x+.5-r,dy=y+.5-r,q=Math.hypot(dx,dy),a=Math.atan2(dy,dx)*180/Math.PI;if(test(q,r,a,dx,dy))d+='M'+x+' '+y+'h1v1h-1z'}return d}
-    function bubbleSVG(N,src){var id='mbc'+(++uid),r=N/2,t=N>=22?2:1,/* shine thickness grows with the bubble */
-        gr=r-4.5-t,gx=Math.round(r+Math.cos(-2.3)*gr),gy=Math.round(r+Math.sin(-2.3)*gr);
+    function bubbleSVG(N,src){var id='mbc'+(++uid),r=N/2,t=N>=40?2:1,/* shine thickness grows with the bubble */
+        gr=r-3.5-t*1.5,gx=Math.round(r+Math.cos(-2.3)*gr),gy=Math.round(r+Math.sin(-2.3)*gr);
       return '<svg viewBox="0 0 '+N+' '+N+'" aria-hidden="true"><defs><clipPath id="'+id+'"><path d="'+cells(N,function(q,r){return q<r-.5})+'"/></clipPath></defs>'+
         '<g clip-path="url(#'+id+')"><image href="'+src+'" width="'+N+'" height="'+N+'" preserveAspectRatio="xMidYMid slice"/>'+
         /* a one-pixel shadow just inside the rim, so the white shine reads clearly against the photo */
-        '<path fill="#08142e" opacity=".45" d="'+cells(N,function(q,r){return q<r-1.5&&q>=r-2.5})+'"/></g>'+
-        '<path class="rim" fill="#fff" d="'+cells(N,function(q,r){return q<r+.5&&q>=r-1.5})+'"/>'+
+        '<path fill="#08142e" opacity=".4" d="'+cells(N,function(q,r){return q<r-.5&&q>=r-1.5})+'"/></g>'+
+        /* thin rim: a single pixel ring */
+        '<path class="rim" fill="#fff" d="'+cells(N,function(q,r){return q<r+.5&&q>=r-.5})+'"/>'+
         /* shine: a bright arc set one pixel in from the rim (upper-left), a softer echo lower-right, and a square glint */
-        '<path fill="#fff" d="'+cells(N,function(q,r,a){return q<r-2.5&&q>=r-2.5-t&&a>-162&&a<-112})+'"/>'+
-        '<path fill="#fff" opacity=".6" d="'+cells(N,function(q,r,a){return q<r-2.5&&q>=r-3.5&&a>28&&a<62})+'"/>'+
+        '<path fill="#fff" d="'+cells(N,function(q,r,a){return q<r-1.5&&q>=r-1.5-t&&a>-162&&a<-112})+'"/>'+
+        '<path fill="#fff" opacity=".6" d="'+cells(N,function(q,r,a){return q<r-1.5&&q>=r-2.5&&a>28&&a<62})+'"/>'+
         '<path fill="#fff" d="M'+gx+' '+gy+'h'+t+'v'+t+'h-'+t+'z"/></svg>'}
     function ringSVG(N){return '<svg viewBox="0 0 '+N+' '+N+'" aria-hidden="true"><path fill="#fff" d="'+cells(N,function(q,r){return q<r+.5&&q>=r-.5})+'"/></svg>'}
     /* sizes vary a lot: mostly small/medium, the odd big one */
-    function pickSize(s){var t=Math.random();t=t*t*.6+t*.4;return Math.round((68+t*112)*s/PX)*PX}
+    function pickSize(s){var t=Math.random();t=t*t*.6+t*.4;return Math.round((136+t*224)*s/PX)*PX}
     function spawn(y){
       zone=zone||getZone();var z=zone,sz=pickSize(z.s),half=sz/2,L=z.L+half,R=Math.max(L,z.R-half);
       /* pick the x farthest from the bubbles already low on screen, so they never stack up */
@@ -990,12 +992,20 @@ var EVENT={
       el.setAttribute('aria-label','Pop bubble: photo from a past hackathon');
       el.innerHTML='<span class="in">'+bubbleSVG(sz/PX,pics[pic])+'</span>';
       /* small bubbles rise a little faster than big ones */
-      var b={el:el,pic:pic,sz:sz,x0:bx,y:y==null?z.H+half+4:y,vy:(z.H+sz)/(rand(14,19)*(.8+.4*sz/(180*z.s))),amp:rand(8,20),fr:rand(.35,.6),ph:rand(0,6.3),t:0,slow:1,hover:false};
+      var b={el:el,pic:pic,sz:sz,x0:bx,y:y==null?z.H+half+4:y,vy:(z.H+sz)/(rand(14,19)*(.8+.4*sz/(360*z.s))),amp:rand(10,26),fr:rand(.35,.6),ph:rand(0,6.3),t:0,slow:1,hover:false,
+        /* bubble feel: rocks back and forth (leaning into its drift), and wobbles with a soft squash-and-stretch */
+        ra:rand(8,16),rf:rand(.5,.8),rp:rand(0,6.3),spin:rand(-4,4),wf:rand(1.6,2.4),wa:rand(.03,.05)};
       el.addEventListener('pointerenter',function(){b.hover=true});
       el.addEventListener('pointerleave',function(){b.hover=false});
       el.addEventListener('click',function(){pop(b)});
       MB.appendChild(el);live.push(b);place(b);return b}
-    function place(b){var x=b.x0+(still?0:Math.sin(b.t*b.fr+b.ph)*b.amp);b.x=x;b.el.style.transform='translate3d('+x.toFixed(1)+'px,'+b.y.toFixed(1)+'px,0)'}
+    function place(b){var T=b.t,x=b.x0+(still?0:Math.sin(T*b.fr+b.ph)*b.amp);b.x=x;
+      var tf='translate3d('+x.toFixed(1)+'px,'+b.y.toFixed(1)+'px,0)';
+      if(!still){
+        var lean=Math.cos(T*b.fr+b.ph)*b.amp*b.fr*.5,rot=Math.sin(T*b.rf+b.rp)*b.ra+lean+T*b.spin,
+            w=Math.sin(T*b.wf+b.ph)*b.wa,w2=Math.sin(T*b.wf*1.7+b.rp)*b.wa*.4;
+        tf+=' rotate('+rot.toFixed(2)+'deg) scale('+(1+w+w2).toFixed(4)+','+(1-w+w2).toFixed(4)+')'}
+      b.el.style.transform=tf}
     function drop(b){var i=live.indexOf(b);if(i>=0)live.splice(i,1)}
     function fx(el,ms){MB.appendChild(el);setTimeout(function(){el.remove()},ms)}
     function pop(b){
