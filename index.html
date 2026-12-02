@@ -342,13 +342,26 @@ h1{white-space:nowrap;font-size:clamp(1.8rem,8.4vw,6rem)}
 /* bubble skin: drawn on a pixel grid (see memStep) — stepped white rim, white pixel shine, photo clipped to a pixel disc */
 .mb .in{position:absolute;inset:0;transition:transform .3s cubic-bezier(.3,1.6,.5,1),filter .3s;filter:drop-shadow(0 0 8px rgba(255,255,255,.22))}
 .mb:hover .in,.mb:focus-visible .in{transform:scale(1.12);filter:drop-shadow(0 0 14px rgba(255,255,255,.55))}
-.mb svg{display:block;width:100%;height:100%;overflow:visible;shape-rendering:crispEdges;image-rendering:pixelated;user-select:none}
+/* default (antialiased) rendering: each layer is one path, so its pixels fuse without seams even while the bubble tilts */
+.mb svg{display:block;width:100%;height:100%;overflow:visible;user-select:none}
 .mb:focus-visible .rim{fill:var(--glow)}
+/* photos sit slightly see-through until hovered */
+.mb .ph{opacity:.6;transition:opacity .25s steps(3)}
+.mb:hover .ph,.mb:focus-visible .ph{opacity:1}
+/* no shine at rest; hovering lights it up: arc + glint pop in, a pixel streak sweeps across, the glint twinkles */
+.mb .shine{opacity:0;transition:opacity .2s steps(2)}
+.mb:hover .shine,.mb:focus-visible .shine{opacity:1}
+.mb .sweep{opacity:0;transform:translate(-200px,0)}
+.mb:hover .sweep,.mb:focus-visible .sweep{opacity:.75;animation-name:mbsweep;animation-duration:1.8s;animation-iteration-count:infinite}
+@keyframes mbsweep{0%{transform:translate(calc(var(--n) * -1px),0)}55%,100%{transform:translate(calc(var(--n) * 1px),0)}}
+.mb .glint{transform-box:fill-box;transform-origin:center}
+.mb:hover .glint,.mb:focus-visible .glint{animation:mbtwinkle .9s steps(2) infinite}
+@keyframes mbtwinkle{50%{opacity:.25}}
 .mb.popped{pointer-events:none}
 .mb.popped .in{animation:mbpop .28s steps(4) forwards}
 @keyframes mbpop{to{transform:scale(1.35);opacity:0}}
 .mring{position:absolute;left:0;top:0;pointer-events:none;animation:mring .5s steps(6) forwards}
-.mring svg{display:block;width:100%;height:100%;shape-rendering:crispEdges}
+.mring svg{display:block;width:100%;height:100%}
 @keyframes mring{from{transform:scale(.9);opacity:1}to{transform:scale(1.5);opacity:0}}
 .shard{position:absolute;left:0;top:0;width:6px;height:6px;margin:-3px 0 0 -3px;background:var(--c);pointer-events:none;animation:shard .65s steps(8) forwards}
 @keyframes shard{from{transform:translate(0,0)}to{transform:translate(var(--dx),var(--dy));opacity:0}}
@@ -968,43 +981,46 @@ var EVENT={
     function bubbleSVG(N,src){var id='mbc'+(++uid),r=N/2,t=N>=40?2:1,/* shine thickness grows with the bubble */
         gr=r-3.5-t*1.5,gx=Math.round(r+Math.cos(-2.3)*gr),gy=Math.round(r+Math.sin(-2.3)*gr);
       return '<svg viewBox="0 0 '+N+' '+N+'" aria-hidden="true"><defs><clipPath id="'+id+'"><path d="'+cells(N,function(q,r){return q<r-.5})+'"/></clipPath></defs>'+
-        '<g clip-path="url(#'+id+')"><image href="'+src+'" width="'+N+'" height="'+N+'" preserveAspectRatio="xMidYMid slice"/>'+
+        '<g clip-path="url(#'+id+')"><image class="ph" href="'+src+'" width="'+N+'" height="'+N+'" preserveAspectRatio="xMidYMid slice"/>'+
+        /* hover only: a pixel light streak ("/" diagonal: a 3-pixel band + a 2-pixel echo) that sweeps across the disc in whole-pixel steps */
+        '<path class="sweep" fill="#fff" style="animation-timing-function:steps('+(2*N)+')" d="'+cells(N,function(q,r,a,dx,dy){var s=dx+dy;return (s>=-2&&s<1)||(s>=3&&s<5)})+'"/>'+
         /* a one-pixel shadow just inside the rim, so the white shine reads clearly against the photo */
         '<path fill="#08142e" opacity=".4" d="'+cells(N,function(q,r){return q<r-.5&&q>=r-1.5})+'"/></g>'+
         /* thin rim: a single pixel ring */
         '<path class="rim" fill="#fff" d="'+cells(N,function(q,r){return q<r+.5&&q>=r-.5})+'"/>'+
-        /* shine: a bright arc set one pixel in from the rim (upper-left), a softer echo lower-right, and a square glint */
-        '<path fill="#fff" d="'+cells(N,function(q,r,a){return q<r-1.5&&q>=r-1.5-t&&a>-162&&a<-112})+'"/>'+
+        /* hover only: a bright arc set one pixel in from the rim (upper-left), a softer echo lower-right, and a twinkling glint */
+        '<g class="shine"><path fill="#fff" d="'+cells(N,function(q,r,a){return q<r-1.5&&q>=r-1.5-t&&a>-162&&a<-112})+'"/>'+
         '<path fill="#fff" opacity=".6" d="'+cells(N,function(q,r,a){return q<r-1.5&&q>=r-2.5&&a>28&&a<62})+'"/>'+
-        '<path fill="#fff" d="M'+gx+' '+gy+'h'+t+'v'+t+'h-'+t+'z"/></svg>'}
+        '<path class="glint" fill="#fff" d="M'+gx+' '+gy+'h'+t+'v'+t+'h-'+t+'z"/></g></svg>'}
     function ringSVG(N){return '<svg viewBox="0 0 '+N+' '+N+'" aria-hidden="true"><path fill="#fff" d="'+cells(N,function(q,r){return q<r+.5&&q>=r-.5})+'"/></svg>'}
     /* sizes vary a lot: mostly small/medium, the odd big one */
     function pickSize(s){var t=Math.random();t=t*t*.6+t*.4;return Math.round((136+t*224)*s/PX)*PX}
     function spawn(y){
-      zone=zone||getZone();var z=zone,sz=pickSize(z.s),half=sz/2,L=z.L+half,R=Math.max(L,z.R-half);
-      /* pick the x farthest from the bubbles already low on screen, so they never stack up */
-      var ax=(312-VB.x)*innerWidth/VB.w;/* the hanging anchor's column counts as taken too */
-      var bx=L,best=-1;for(var k=0;k<10;k++){var cx=rand(L,R),d=Math.abs(cx-ax)*1.3-half;
-        live.forEach(function(b){if(b.y>z.H*.45||y!=null)d=Math.min(d,Math.abs(b.x0-cx)+Math.abs(b.y-(y==null?z.H+half:y))*.3)});
-        if(d>best){best=d;bx=cx}}
+      zone=zone||getZone();var z=zone,sz=pickSize(z.s),half=sz/2,L=z.L+half,R=Math.max(L,z.R-half),amp=rand(10,26),sy=y==null?z.H+half+4:y;
+      /* only spawn where it can't touch another bubble (allowing for both bubbles' side-to-side drift);
+         among the clear spots, prefer the one farthest from the others and from the hanging anchor */
+      var ax=(312-VB.x)*innerWidth/VB.w,bx=null,best=-1e9;
+      for(var k=0;k<14;k++){var cx=rand(L,R),gap=1e9;
+        live.forEach(function(b){gap=Math.min(gap,Math.hypot(b.x0-cx,b.y-sy)-(half+b.sz/2+b.amp+amp+10))});
+        if(gap<0)continue;var ag=Math.abs(cx-ax)-half-30,score=Math.min(gap,400)+(ag<0?ag*4-300:Math.min(ag,200)*.8);
+        if(score>best){best=score;bx=cx}}
+      if(bx==null)return null;/* no room right now: try again shortly */
       var pic=nextPic(),el=document.createElement('button');
       el.type='button';el.className='mb';el.style.setProperty('--sz',sz+'px');
       el.setAttribute('aria-label','Pop bubble: photo from a past hackathon');
-      el.innerHTML='<span class="in">'+bubbleSVG(sz/PX,pics[pic])+'</span>';
-      /* small bubbles rise a little faster than big ones */
-      var b={el:el,pic:pic,sz:sz,x0:bx,y:y==null?z.H+half+4:y,vy:(z.H+sz)/(rand(14,19)*(.8+.4*sz/(360*z.s))),amp:rand(10,26),fr:rand(.35,.6),ph:rand(0,6.3),t:0,slow:1,hover:false,
-        /* bubble feel: rocks back and forth (leaning into its drift), and wobbles with a soft squash-and-stretch */
-        ra:rand(8,16),rf:rand(.5,.8),rp:rand(0,6.3),spin:rand(-4,4),wf:rand(1.6,2.4),wa:rand(.03,.05)};
+      el.innerHTML='<span class="in">'+bubbleSVG(sz/PX,pics[pic])+'</span>';el.style.setProperty('--n',sz/PX);
+      /* all bubbles rise at nearly the same pace so none catches up with the one above it */
+      var b={el:el,pic:pic,sz:sz,x0:bx,y:sy,vy:z.H/rand(16,17.5),amp:amp,fr:rand(.35,.6),ph:rand(0,6.3),t:0,slow:1,hover:false,
+        /* bubble feel: rocks back and forth (leaning into its drift) and slowly turns */
+        ra:rand(8,16),rf:rand(.5,.8),rp:rand(0,6.3),spin:rand(-4,4)};
       el.addEventListener('pointerenter',function(){b.hover=true});
       el.addEventListener('pointerleave',function(){b.hover=false});
       el.addEventListener('click',function(){pop(b)});
       MB.appendChild(el);live.push(b);place(b);return b}
     function place(b){var T=b.t,x=b.x0+(still?0:Math.sin(T*b.fr+b.ph)*b.amp);b.x=x;
       var tf='translate3d('+x.toFixed(1)+'px,'+b.y.toFixed(1)+'px,0)';
-      if(!still){
-        var lean=Math.cos(T*b.fr+b.ph)*b.amp*b.fr*.5,rot=Math.sin(T*b.rf+b.rp)*b.ra+lean+T*b.spin,
-            w=Math.sin(T*b.wf+b.ph)*b.wa,w2=Math.sin(T*b.wf*1.7+b.rp)*b.wa*.4;
-        tf+=' rotate('+rot.toFixed(2)+'deg) scale('+(1+w+w2).toFixed(4)+','+(1-w+w2).toFixed(4)+')'}
+      /* gentle rocking + slow turn only: the bubble keeps its round shape (no squash/stretch) */
+      if(!still){var lean=Math.cos(T*b.fr+b.ph)*b.amp*b.fr*.5,rot=Math.sin(T*b.rf+b.rp)*b.ra+lean+T*b.spin;tf+=' rotate('+rot.toFixed(2)+'deg)'}
       b.el.style.transform=tf}
     function drop(b){var i=live.indexOf(b);if(i>=0)live.splice(i,1)}
     function fx(el,ms){MB.appendChild(el);setTimeout(function(){el.remove()},ms)}
@@ -1026,9 +1042,14 @@ var EVENT={
       zone=zone||getZone();
       /* first arrival: seed a few already mid-rise so the space isn't empty */
       if(!live.length&&!nextAt){var n=maxN()-1;for(var k=0;k<n;k++)spawn(zone.H*(.3+.7*(k+.5)/n)+rand(-30,30));nextAt=now+rand(1500,2600)}
-      if(live.length<maxN()&&now>=nextAt){spawn();nextAt=now+rand(2600,4400)}
+      if(live.length<maxN()&&now>=nextAt){nextAt=spawn()?now+rand(2600,4400):now+400}
       if(still)return;
-      for(var i=live.length-1;i>=0;i--){var b=live[i];b.slow+=((b.hover?.25:1)-b.slow)*.12;b.t+=dt;b.y-=b.vy*dt*b.slow;
+      /* keep bubbles apart: if two get close (e.g. one slowed under the cursor), the lower one holds back and they ease sideways */
+      for(var i=0;i<live.length;i++)live[i].hold=1;
+      for(var i=0;i<live.length;i++)for(var j=i+1;j<live.length;j++){var p=live[i],o=live[j],dx=o.x-p.x,dy=o.y-p.y,d=Math.hypot(dx,dy),m=(p.sz+o.sz)/2+12;
+        if(d<m+40){var lo=dy>0?o:p,k=cl((m+40-d)/40);lo.hold=Math.min(lo.hold,1-k);
+          if(d<m){var s=(dx>=0?1:-1)*(m-d)*.04;p.x0-=s;o.x0+=s}}}
+      for(var i=live.length-1;i>=0;i--){var b=live[i];b.slow+=((b.hover?.25:1)*b.hold-b.slow)*.12;b.t+=dt;b.y-=b.vy*dt*b.slow;
         if(b.y<-b.sz){b.el.remove();live.splice(i,1);continue}/* off the top: recycled by the next spawn */
         place(b)}
     }})();
