@@ -334,37 +334,20 @@ h1{white-space:nowrap;font-size:clamp(1.8rem,8.4vw,6rem)}
 @media (max-width:820px){.brand .lock svg{height:16px;width:156px}}
 /* narrower desktops: only the current stop is labelled (all show on hover) so the gauge stays slim */
 @media (max-width:1180px){.gauge .stop:not(.on) span{opacity:0;transition:opacity .2s}.gauge:hover .stop span{opacity:1}}
-/* ---------- About: memory bubbles (photos from past hackathons) rise past the card; hover swells, click pops ---------- */
-.memories{position:absolute;inset:0;z-index:2;pointer-events:none;overflow:hidden;opacity:0;visibility:hidden}
-.mb{position:absolute;left:0;top:0;width:var(--sz);height:var(--sz);margin:calc(var(--sz) / -2) 0 0 calc(var(--sz) / -2);padding:0;border:0;background:none;border-radius:50%;cursor:pointer;pointer-events:auto;will-change:transform;-webkit-tap-highlight-color:transparent}
-.memories:not(.live) .mb{pointer-events:none}
-.mb:focus-visible{outline:none}
-/* bubble skin: drawn on a pixel grid (see memStep) — stepped white rim, white pixel shine, photo clipped to a pixel disc */
-.mb .in{position:absolute;inset:0;transition:transform .3s cubic-bezier(.3,1.6,.5,1),filter .3s;filter:drop-shadow(0 0 8px rgba(255,255,255,.22))}
-.mb:hover .in,.mb:focus-visible .in{transform:scale(1.12);filter:drop-shadow(0 0 14px rgba(255,255,255,.55))}
-/* default (antialiased) rendering: each layer is one path, so its pixels fuse without seams even while the bubble tilts */
-.mb svg{display:block;width:100%;height:100%;overflow:visible;user-select:none}
-.mb:focus-visible .rim{fill:var(--glow)}
-/* photos sit slightly see-through until hovered */
-.mb .ph{opacity:.6;transition:opacity .25s steps(3)}
-.mb:hover .ph,.mb:focus-visible .ph{opacity:1}
-/* no shine at rest; hovering lights it up: arc + glint pop in, a pixel streak sweeps across, the glint twinkles */
-.mb .shine{opacity:0;transition:opacity .2s steps(2)}
-.mb:hover .shine,.mb:focus-visible .shine{opacity:1}
-.mb .sweep{opacity:0;transform:translate(-200px,0)}
-.mb:hover .sweep,.mb:focus-visible .sweep{opacity:.75;animation-name:mbsweep;animation-duration:1.8s;animation-iteration-count:infinite}
-@keyframes mbsweep{0%{transform:translate(calc(var(--n) * -1px),0)}55%,100%{transform:translate(calc(var(--n) * 1px),0)}}
-.mb .glint{transform-box:fill-box;transform-origin:center}
-.mb:hover .glint,.mb:focus-visible .glint{animation:mbtwinkle .9s steps(2) infinite}
-@keyframes mbtwinkle{50%{opacity:.25}}
-.mb.popped{pointer-events:none}
-.mb.popped .in{animation:mbpop .28s steps(4) forwards}
-@keyframes mbpop{to{transform:scale(1.35);opacity:0}}
-.mring{position:absolute;left:0;top:0;pointer-events:none;animation:mring .5s steps(6) forwards}
-.mring svg{display:block;width:100%;height:100%}
-@keyframes mring{from{transform:scale(.9);opacity:1}to{transform:scale(1.5);opacity:0}}
-.shard{position:absolute;left:0;top:0;width:6px;height:6px;margin:-3px 0 0 -3px;background:var(--c);pointer-events:none;animation:shard .65s steps(8) forwards}
-@keyframes shard{from{transform:translate(0,0)}to{transform:translate(var(--dx),var(--dy));opacity:0}}
+/* ---------- About: pixel submarine with photo portholes ---------- */
+.subm{position:absolute;z-index:2;left:0;top:0;width:520px;pointer-events:none;opacity:0;visibility:hidden;
+  transform:translateX(calc(-100% - var(--sl,0px) - 60px))}
+.subm.in{transform:none;transition:transform 2.6s cubic-bezier(.16,.84,.3,1)}
+.sub-bob{position:relative;animation:float 4.6s ease-in-out infinite}
+.sub-hull{display:block;width:100%;height:auto;image-rendering:pixelated;filter:drop-shadow(0 6px 0 rgba(8,20,46,.35))}
+.sub-ports{position:absolute;inset:0;width:100%;height:100%;shape-rendering:crispEdges}
+.sub-ports image{opacity:0;transition:opacity 1s ease}
+.sub-ports image.on{opacity:1}
+/* little pixel bubbles trailing from the propeller */
+.sbub{position:absolute;left:1%;top:52%;width:1.4%;aspect-ratio:1;box-shadow:inset 0 0 0 2px rgba(234,246,252,.75);animation:sbub 2.4s steps(12) infinite}
+.sbub:nth-child(2){animation-delay:-.8s;width:1%}
+.sbub:nth-child(3){animation-delay:-1.6s;width:1.8%}
+@keyframes sbub{from{transform:translate(0,0);opacity:.9}to{transform:translate(-260%,-900%);opacity:0}}
 </style>
 </head>
 <body>
@@ -542,8 +525,14 @@ h1{white-space:nowrap;font-size:clamp(1.8rem,8.4vw,6rem)}
     <div class="mark" id="mark"><span class="read" id="read">0 m</span></div>
   </div>
 
-  <!-- About: photos from past hackathons float up in bubbles behind/beside the card -->
-  <div class="memories" id="memories" aria-label="Photos from past hackathons"></div>
+  <!-- About: a pixel submarine glides in from the left; photos from past hackathons fade in and out behind its portholes -->
+  <div class="subm" id="subm" role="img" aria-label="A submarine with photos from past hackathons in its portholes">
+    <div class="sub-bob">
+      <span class="sbub"></span><span class="sbub"></span><span class="sbub"></span>
+      <img class="sub-hull" id="subHull" alt="">
+      <svg class="sub-ports" id="subPorts" aria-hidden="true"></svg>
+    </div>
+  </div>
 
   <!-- About -->
   <section class="log" id="p-about" aria-labelledby="h-about">
@@ -599,7 +588,7 @@ var EVENT={
   email:'hello@techatnyu.org',
   about:'A weekend-long build sprint for NYU students of every school and skill level. Bring an idea or find a crew when you arrive. Ship something real by Sunday.',
   stats:[['24','hours to build'],['4','tracks'],['0','experience needed']],
-  /* photos that float up in bubbles at the About stop (square crops look best) */
+  /* photos shown through the submarine portholes at the About stop (square crops look best) */
   memories:['assets/past/past-1.jpg','assets/past/past-2.jpg','assets/past/past-3.jpg','assets/past/past-4.jpg',
             'assets/past/past-5.jpg','assets/past/past-6.jpg','assets/past/past-7.jpg','assets/past/past-8.jpg'],
   /* [track, creature, symbol id, sponsor, pitch] */
@@ -952,107 +941,82 @@ var EVENT={
     lastC=-1;
   }
 
-  /* ---------- About: memory bubbles ----------
-     A few photo bubbles rise through the free space beside the About card and loop forever.
-     Capped per screen size so it never gets crowded; hovering slows a bubble and swells it, clicking pops it. */
-  var memStep=(function(){
-    var MB=$('memories'),pics=EVENT.memories||[],live=[],order=[],oi=0,nextAt=0,last=0,zone=null;
-    if(!pics.length)return function(){};
+  /* ---------- About: pixel submarine ----------
+     Drawn on a 64x34 grid with the same sprite() helper as the chest (auto 1-cell navy outline).
+     It glides in from the left each time you reach About; photos fade in and out behind its three portholes. */
+  var subStep=(function(){
+    var SUB=$('subm'),PORTS=$('subPorts'),pics=EVENT.memories||[],NS2='http://www.w3.org/2000/svg';
+    var GW=66,GH=36,CY=21,WIN=[21,34,47],WR=5;/* grid incl. outline margin; hull centre row; porthole centres; glass radius */
+    var pal={H:'#9cc0e2',M:'#6b9ccc',D:'#2f5f9e',S:'#1a3a72',O:'#ee6a3a',R:'#e3c27e',r:'#a8823f',w:'#0b1f45',G:'#8ff0e0',o:'#08142e'};
+    function fn(x,y){
+      var dy=y+.5-CY,i,q;
+      /* portholes: dark glass ringed in brass (lit top-left) */
+      for(i=0;i<WIN.length;i++){var ex=x+.5-WIN[i],ey=y+.5-(CY-1);q=Math.hypot(ex,ey);
+        if(q<WR)return 'w';if(q<WR+1.3)return ex+ey>0?'r':'R'}
+      /* hull: long capsule, rounded nose on the right, tapering cone at the back */
+      var hh=x>=16&&x<=52?10:x>52&&x<63?10*Math.sqrt(Math.max(0,1-Math.pow((x+.5-52)/11,2))):x>=10&&x<16?6+(x-10)*4/6:0;
+      if(Math.abs(dy)<hh){
+        if(x>=58&&x<=59&&y>=19&&y<=20)return 'G';/* headlight */
+        if(x===17||x===51)return 'S';/* panel seams */
+        if(dy>=6&&dy<7.2&&x>=18&&x<=50)return 'O';/* orange stripe */
+        var t=(dy+hh)/(2*hh);return t<.14?'H':t<.5?'M':t<.82?'D':'S'}
+      /* conning tower + periscope */
+      if(y>=5&&y<=11&&x>=28&&x<=41){if(y===5&&(x===28||x===41))return;return y<=6?'H':x>=39?'D':'M'}
+      if(x>=33&&x<=34&&y>=1&&y<=4)return x===33?'M':'D';
+      if(y===1&&x>=35&&x<=37)return 'M';
+      if(y===2&&x===37)return 'G';
+      /* keel */
+      if(y>=31&&y<=32&&x>=30&&x<=39)return 'S';
+      /* tail: shaft, swept fins, rudder plate, prop hub */
+      if(x>=5&&x<=10&&Math.abs(dy)<2.5)return 'D';
+      if(inTri(x+.5,y+.5,[3,12],[7,12],[12,19]))return 'M';
+      if(inTri(x+.5,y+.5,[3,30],[7,30],[12,23]))return 'S';
+      if(x>=3&&x<=4&&y>=12&&y<=29)return y<CY?'M':'D';
+      if(x>=1&&x<=2&&y>=19&&y<=22)return 'D'}
+    $('subHull').src=sprite(GW,GH,fn,pal);
+    /* photo layer: each porthole is a pixel disc (same cells as the glass) holding one photo that fades out, swaps, fades back in */
+    PORTS.setAttribute('viewBox','0 0 '+GW+' '+GH);
+    var ports=WIN.map(function(wx,i){var cx=wx+1,cy=CY,d='',x,y;/* +1: sprite adds a 1-cell margin */
+      for(y=cy-WR-1;y<cy+WR;y++)for(x=cx-WR-1;x<cx+WR;x++)if(Math.hypot(x+.5-cx,y+.5-cy)<WR)d+='M'+x+' '+y+'h1v1h-1z';
+      var cp=mk('clipPath',{id:'subp'+i});cp.appendChild(mk('path',{d:d}));PORTS.appendChild(cp);
+      var g=mk('g',{'clip-path':'url(#subp'+i+')'}),im=mk('image',{x:cx-WR,y:cy-WR,width:2*WR,height:2*WR,preserveAspectRatio:'xMidYMid slice'});
+      g.appendChild(im);
+      /* glass: faint tint plus a two-pixel glint, so it reads as a window */
+      g.appendChild(mk('rect',{x:cx-WR,y:cy-WR,width:2*WR,height:2*WR,fill:'#8ff0e0',opacity:.08}));
+      PORTS.appendChild(g);
+      PORTS.appendChild(mk('path',{d:'M'+(cx-3)+' '+(cy-3)+'h1v1h-1zM'+(cx-2)+' '+(cy-4)+'h2v1h-2z',fill:'#fff',opacity:.85}));
+      return {im:im,pic:-1,at:i*1.6,phase:0}});
     pics.forEach(function(s){var im=new Image();im.src=s});
-    /* bubbles are big, so only a few at a time */
-    function maxN(){return innerWidth<=820?2:innerWidth<=1180?3:4}
-    function rand(a,b){return a+Math.random()*(b-a)}
-    function nextPic(){
-      var onScreen=live.map(function(b){return b.pic});
-      for(var tries=0;tries<pics.length;tries++){
-        if(oi>=order.length){order=pics.map(function(_,i){return i});for(var i=order.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=order[i];order[i]=order[j];order[j]=t}oi=0}
-        var p=order[oi++];if(onScreen.indexOf(p)<0)return p}
-      return order[oi-1]}
-    /* horizontal band the bubbles may use: right of the depth gauge, left of the About card (phones: full width, behind the sheet) */
-    function getZone(){
-      var W=innerWidth,H=innerHeight;
-      if(W<=820)return {L:16,R:W-16,H:H,s:.6};
-      var g=$('gauge'),gl=g.offsetParent?g.getBoundingClientRect().left+(W<=1180?60:150):24,card=$('p-about').getBoundingClientRect();
-      return {L:gl,R:Math.max(gl+160,card.left-24),H:H,s:Math.min(1,H/820)}}
-    addEventListener('resize',function(){zone=null});
-    /* pixel bubble art: N×N grid of cells; disc clips the photo, outer cells form a white rim, upper-left arc is the shine */
-    var PX=5,uid=0;
-    function cells(N,test){var d='',r=N/2;for(var y=0;y<N;y++)for(var x=0;x<N;x++){var dx=x+.5-r,dy=y+.5-r,q=Math.hypot(dx,dy),a=Math.atan2(dy,dx)*180/Math.PI;if(test(q,r,a,dx,dy))d+='M'+x+' '+y+'h1v1h-1z'}return d}
-    function bubbleSVG(N,src){var id='mbc'+(++uid),r=N/2,t=N>=40?2:1,/* shine thickness grows with the bubble */
-        gr=r-3.5-t*1.5,gx=Math.round(r+Math.cos(-2.3)*gr),gy=Math.round(r+Math.sin(-2.3)*gr);
-      return '<svg viewBox="0 0 '+N+' '+N+'" aria-hidden="true"><defs><clipPath id="'+id+'"><path d="'+cells(N,function(q,r){return q<r-.5})+'"/></clipPath></defs>'+
-        '<g clip-path="url(#'+id+')"><image class="ph" href="'+src+'" width="'+N+'" height="'+N+'" preserveAspectRatio="xMidYMid slice"/>'+
-        /* hover only: a pixel light streak ("/" diagonal: a 3-pixel band + a 2-pixel echo) that sweeps across the disc in whole-pixel steps */
-        '<path class="sweep" fill="#fff" style="animation-timing-function:steps('+(2*N)+')" d="'+cells(N,function(q,r,a,dx,dy){var s=dx+dy;return (s>=-2&&s<1)||(s>=3&&s<5)})+'"/>'+
-        /* a one-pixel shadow just inside the rim, so the white shine reads clearly against the photo */
-        '<path fill="#08142e" opacity=".4" d="'+cells(N,function(q,r){return q<r-.5&&q>=r-1.5})+'"/></g>'+
-        /* thin rim: a single pixel ring */
-        '<path class="rim" fill="#fff" d="'+cells(N,function(q,r){return q<r+.5&&q>=r-.5})+'"/>'+
-        /* hover only: a bright arc set one pixel in from the rim (upper-left), a softer echo lower-right, and a twinkling glint */
-        '<g class="shine"><path fill="#fff" d="'+cells(N,function(q,r,a){return q<r-1.5&&q>=r-1.5-t&&a>-162&&a<-112})+'"/>'+
-        '<path fill="#fff" opacity=".6" d="'+cells(N,function(q,r,a){return q<r-1.5&&q>=r-2.5&&a>28&&a<62})+'"/>'+
-        '<path class="glint" fill="#fff" d="M'+gx+' '+gy+'h'+t+'v'+t+'h-'+t+'z"/></g></svg>'}
-    function ringSVG(N){return '<svg viewBox="0 0 '+N+' '+N+'" aria-hidden="true"><path fill="#fff" d="'+cells(N,function(q,r){return q<r+.5&&q>=r-.5})+'"/></svg>'}
-    /* sizes vary a lot: mostly small/medium, the odd big one */
-    function pickSize(s){var t=Math.random();t=t*t*.6+t*.4;return Math.round((136+t*224)*s/PX)*PX}
-    function spawn(y){
-      zone=zone||getZone();var z=zone,sz=pickSize(z.s),half=sz/2,L=z.L+half,R=Math.max(L,z.R-half),amp=rand(10,26),sy=y==null?z.H+half+4:y;
-      /* only spawn where it can't touch another bubble (allowing for both bubbles' side-to-side drift);
-         among the clear spots, prefer the one farthest from the others and from the hanging anchor */
-      var ax=(312-VB.x)*innerWidth/VB.w,bx=null,best=-1e9;
-      for(var k=0;k<14;k++){var cx=rand(L,R),gap=1e9;
-        live.forEach(function(b){gap=Math.min(gap,Math.hypot(b.x0-cx,b.y-sy)-(half+b.sz/2+b.amp+amp+10))});
-        if(gap<0)continue;var ag=Math.abs(cx-ax)-half-30,score=Math.min(gap,400)+(ag<0?ag*4-300:Math.min(ag,200)*.8);
-        if(score>best){best=score;bx=cx}}
-      if(bx==null)return null;/* no room right now: try again shortly */
-      var pic=nextPic(),el=document.createElement('button');
-      el.type='button';el.className='mb';el.style.setProperty('--sz',sz+'px');
-      el.setAttribute('aria-label','Pop bubble: photo from a past hackathon');
-      el.innerHTML='<span class="in">'+bubbleSVG(sz/PX,pics[pic])+'</span>';el.style.setProperty('--n',sz/PX);
-      /* all bubbles rise at nearly the same pace so none catches up with the one above it */
-      var b={el:el,pic:pic,sz:sz,x0:bx,y:sy,vy:z.H/rand(16,17.5),amp:amp,fr:rand(.35,.6),ph:rand(0,6.3),t:0,slow:1,hover:false,
-        /* bubble feel: rocks back and forth (leaning into its drift) and slowly turns */
-        ra:rand(8,16),rf:rand(.5,.8),rp:rand(0,6.3),spin:rand(-4,4)};
-      el.addEventListener('pointerenter',function(){b.hover=true});
-      el.addEventListener('pointerleave',function(){b.hover=false});
-      el.addEventListener('click',function(){pop(b)});
-      MB.appendChild(el);live.push(b);place(b);return b}
-    function place(b){var T=b.t,x=b.x0+(still?0:Math.sin(T*b.fr+b.ph)*b.amp);b.x=x;
-      var tf='translate3d('+x.toFixed(1)+'px,'+b.y.toFixed(1)+'px,0)';
-      /* gentle rocking + slow turn only: the bubble keeps its round shape (no squash/stretch) */
-      if(!still){var lean=Math.cos(T*b.fr+b.ph)*b.amp*b.fr*.5,rot=Math.sin(T*b.rf+b.rp)*b.ra+lean+T*b.spin;tf+=' rotate('+rot.toFixed(2)+'deg)'}
-      b.el.style.transform=tf}
-    function drop(b){var i=live.indexOf(b);if(i>=0)live.splice(i,1)}
-    function fx(el,ms){MB.appendChild(el);setTimeout(function(){el.remove()},ms)}
-    function pop(b){
-      if(b.popped)return;b.popped=true;drop(b);b.el.classList.add('popped');
-      var r=b.sz*1.12,ring=document.createElement('span');ring.className='mring';ring.innerHTML=ringSVG(Math.round(r/PX));
-      ring.style.cssText='left:'+b.x+'px;top:'+b.y+'px;width:'+r+'px;height:'+r+'px;margin:'+(-r/2)+'px 0 0 '+(-r/2)+'px';fx(ring,600);
-      var C=['#ffffff','#ffffff','#eaf6fc','#c9f7ff'];
-      for(var i=0;i<12;i++){var a=i/12*6.283+rand(-.2,.2),dist=b.sz*rand(.55,.85),s=document.createElement('span');s.className='shard';
-        s.style.cssText='left:'+(b.x+Math.cos(a)*b.sz*.45)+'px;top:'+(b.y+Math.sin(a)*b.sz*.45)+'px;--c:'+C[i%4]+';--dx:'+(Math.cos(a)*dist*.6).toFixed(1)+'px;--dy:'+(Math.sin(a)*dist*.6-14).toFixed(1)+'px';
-        fx(s,750)}
-      setTimeout(function(){b.el.remove()},320);
-      /* a fresh bubble rises in to replace it after a short beat */
-      nextAt=Math.max(nextAt,performance.now()+1600)}
+    var order=[],oi=0;
+    function nextPic(){var used=ports.map(function(p){return p.pic});
+      for(var n=0;n<pics.length*2;n++){if(oi>=order.length){order=pics.map(function(_,i){return i});for(var i=order.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=order[i];order[i]=order[j];order[j]=t}oi=0}
+        var p=order[oi++];if(used.indexOf(p)<0)return p}return order[0]}
+    /* fill the portholes right away so the sub never arrives with empty windows */
+    ports.forEach(function(p){p.pic=nextPic();p.im.setAttribute('href',pics[p.pic]);p.im.classList.add('on')});
+    /* where it parks: the free space left of the About card, below the hanging anchor (phones: above the anchor, under the top bar) */
+    function layout(){
+      var W=innerWidth,H=innerHeight,w,l,t;
+      var navT=document.querySelector('nav').getBoundingClientRect().top;
+      if(W<=820){w=Math.min(W-32,440);l=(W-w)/2;t=document.querySelector('.top').getBoundingClientRect().bottom+14}
+      else{var g=$('gauge'),gl=g.offsetParent?g.getBoundingClientRect().left+(W<=1180?60:150):24,cardL=$('p-about').getBoundingClientRect().left-28,
+          ab=anc.getBoundingClientRect().bottom+56,room=Math.max(140,navT-24-ab);
+        w=Math.min(cardL-gl,room*GW/GH,620);l=gl+(cardL-gl-w)/2;t=ab+Math.max(0,(room-w*GH/GW)/2)}
+      SUB.style.width=w.toFixed(0)+'px';SUB.style.left=l.toFixed(0)+'px';SUB.style.top=t.toFixed(0)+'px';SUB.style.setProperty('--sl',l.toFixed(0)+'px')}
+    var laid=false,last=0,shown=false;addEventListener('resize',function(){laid=false});
+    var HOLD=4.2,FADE=1;/* seconds a photo stays, seconds per fade */
     return function(v){
-      var now=performance.now(),dt=Math.min(.05,(now-(last||now))/1000);last=now;
-      MB.style.opacity=v.toFixed(3);MB.style.visibility=v<.02?'hidden':'visible';MB.classList.toggle('live',v>.6);
-      if(v<.02)return;/* paused while off-stop */
-      zone=zone||getZone();
-      /* first arrival: seed a few already mid-rise so the space isn't empty */
-      if(!live.length&&!nextAt){var n=maxN()-1;for(var k=0;k<n;k++)spawn(zone.H*(.3+.7*(k+.5)/n)+rand(-30,30));nextAt=now+rand(1500,2600)}
-      if(live.length<maxN()&&now>=nextAt){nextAt=spawn()?now+rand(2600,4400):now+400}
-      if(still)return;
-      /* keep bubbles apart: if two get close (e.g. one slowed under the cursor), the lower one holds back and they ease sideways */
-      for(var i=0;i<live.length;i++)live[i].hold=1;
-      for(var i=0;i<live.length;i++)for(var j=i+1;j<live.length;j++){var p=live[i],o=live[j],dx=o.x-p.x,dy=o.y-p.y,d=Math.hypot(dx,dy),m=(p.sz+o.sz)/2+12;
-        if(d<m+40){var lo=dy>0?o:p,k=cl((m+40-d)/40);lo.hold=Math.min(lo.hold,1-k);
-          if(d<m){var s=(dx>=0?1:-1)*(m-d)*.04;p.x0-=s;o.x0+=s}}}
-      for(var i=live.length-1;i>=0;i--){var b=live[i];b.slow+=((b.hover?.25:1)*b.hold-b.slow)*.12;b.t+=dt;b.y-=b.vy*dt*b.slow;
-        if(b.y<-b.sz){b.el.remove();live.splice(i,1);continue}/* off the top: recycled by the next spawn */
-        place(b)}
-    }})();
+      var now=performance.now()/1000,dt=Math.min(.1,now-(last||now));last=now;
+      SUB.style.opacity=Math.min(1,v*1.4).toFixed(3);SUB.style.visibility=v<.02?'hidden':'visible';
+      if(v<.02){if(shown){shown=false;SUB.classList.remove('in')}return}
+      /* measure once the scene has settled at the stop, then glide in */
+      if(!shown&&v>.35){if(!laid){layout();laid=true}void SUB.offsetWidth;SUB.classList.add('in');shown=true}
+      else if(!laid&&shown){layout();laid=true}
+      if(!shown)return;
+      /* porthole cycle, staggered: hold -> fade out -> swap photo -> fade in */
+      ports.forEach(function(p){p.at+=dt;
+        if(p.phase===0&&p.at>HOLD){p.phase=1;p.at=0;p.im.classList.remove('on')}
+        else if(p.phase===1&&p.at>FADE){p.phase=0;p.at=-FADE;p.pic=nextPic();p.im.setAttribute('href',pics[p.pic]);p.im.classList.add('on')}})}
+  })();
 
   fit();if(document.fonts)document.fonts.ready.then(fit);
 
@@ -1145,7 +1109,7 @@ var EVENT={
     setSec(q<.12?'home':q<.46?'about':q<.82?'tracks':cur<.9?'contact':'sponsors');
     /* tracks section: creatures replace the fish */
     aboutFish.style.opacity=(.9*win(q,.15,.43)).toFixed(3);
-    memStep(win(q,.16,.42));
+    subStep(win(q,.16,.42));
     var tw=win(q,.49,.77);if(wideTracks()&&sel<0&&tw>.02)pick(0);
     /* the centred card sits where the anchor hangs, so the anchor steps aside on wide screens */
     var ao=wideTracks()?(1-tw).toFixed(3):'';$('drop').style.opacity=ao;$('rope').style.opacity=ao;openAmt+=((sel>=0?1:0)-openAmt)*.18;applyCrits(openAmt);
