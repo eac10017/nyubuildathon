@@ -113,7 +113,14 @@ p.sub{margin:12px auto 0;max-width:34ch;font-style:italic;font-size:clamp(1rem,1
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:4px 0 6px}
 .stats div{background:#08142e;box-shadow:inset 0 0 0 2px #2f5f9e;padding:12px 12px 10px}
 .stats b{display:block;font-size:1.7rem;font-weight:400;line-height:1;font-variation-settings:"WONK" 1}
-.stats span{font-size:.85rem;opacity:.75;font-style:italic}
+.stats span{display:block;font-size:.85rem;opacity:.75;font-style:italic}
+/* card reveal (see cardSeq): hidden states; once .in / .go are added the normal styles take over */
+.rv,.stats .lbl{transition:opacity .5s ease,transform .5s cubic-bezier(.2,.8,.3,1)}
+.rv:not(.in){opacity:0;transform:translateY(12px)}
+.stats .lbl{transition-duration:.35s}
+.stats .lbl:not(.in){opacity:0;transform:translateY(5px)}
+.stats .num{font-variant-numeric:tabular-nums}
+.stats .num:not(.go){opacity:0}
 
 .linkbtn.more{display:inline-block;margin-top:14px;font-size:1rem}
 
@@ -227,6 +234,14 @@ nav .pip{position:absolute;z-index:0;top:5px;bottom:5px;border-radius:999px;back
 .bob2{animation:bob2 5s ease-in-out infinite;transform-origin:500px 410px}
 @keyframes bob2{0%,100%{transform:translateY(0) rotate(calc(var(--b,1)*-.8deg))}50%{transform:translateY(calc(var(--b,1)*8px)) rotate(calc(var(--b,1)*.8deg))}}
 .drift{animation:drift 60s linear infinite}
+/* pixel birds: cross the sky right to left, flapping between two frames */
+#birds{fill:var(--ink);shape-rendering:crispEdges}
+.bird{animation:fly var(--dur,26s) linear var(--dl,0s) infinite}
+.bird .w0{animation:flapA var(--fl,.7s) linear infinite}
+.bird .w1{opacity:0;animation:flapB var(--fl,.7s) linear infinite}
+@keyframes fly{from{transform:translateX(1000px)}to{transform:translateX(-1400px)}}
+@keyframes flapA{0%,49.9%{opacity:1}50%,100%{opacity:0}}
+@keyframes flapB{0%,49.9%{opacity:0}50%,100%{opacity:1}}
 @keyframes drift{from{transform:translateX(-320px)}to{transform:translateX(1300px)}}
 .wave1{animation:w 6s ease-in-out infinite}
 .wave2{animation:w 8s ease-in-out infinite reverse}
@@ -427,6 +442,7 @@ h1{white-space:nowrap;font-size:clamp(1.8rem,8.4vw,6rem)}
       <g id="critters" aria-label="Tracks"></g>
       <g id="bubs"></g>
       <g class="drift" id="clouds"></g>
+      <g id="birds" aria-hidden="true"></g>
 
       <g class="bob">
         <g class="hop" id="hop">
@@ -542,7 +558,7 @@ h1{white-space:nowrap;font-size:clamp(1.8rem,8.4vw,6rem)}
   <section class="log" id="p-about" aria-labelledby="h-about">
     <p class="at" data-depth="about"></p>
     <h2 id="h-about">What we're building</h2>
-    <p id="aboutCopy"></p>
+    <p id="aboutCopy" class="rv"></p>
     <div class="stats" id="stats"></div>
   </section>
 
@@ -554,8 +570,8 @@ h1{white-space:nowrap;font-size:clamp(1.8rem,8.4vw,6rem)}
     <div class="tcard" id="tcard">
       <svg class="tpic" viewBox="-80 -80 160 160" aria-hidden="true"><use id="tuse" href="#c-wha" x="-80" y="-80" width="160" height="160"/></svg>
       <h2 id="h-track"></h2>
-      <p class="spons" id="tspons"></p>
-      <div class="body">
+      <p class="spons rv" id="tspons"></p>
+      <div class="body rv">
         <p id="tdesc"></p>
       </div>
     </div>
@@ -761,7 +777,7 @@ var EVENT={
   $('when').textContent=EVENT.whenLabel;
   document.querySelectorAll('a[href="#register"]').forEach(function(a){a.href=EVENT.registerUrl});
   $('aboutCopy').textContent=EVENT.about;
-  $('stats').innerHTML=EVENT.stats.map(function(s){return '<div><b>'+s[0]+'</b><span>'+s[1]+'</span></div>'}).join('');
+  $('stats').innerHTML=EVENT.stats.map(function(s){return '<div class="rv"><b class="num">'+s[0]+'</b><span class="lbl">'+s[1]+'</span></div>'}).join('');
   $('faq').innerHTML=EVENT.faq.map(function(f){return '<details name="faq"><summary>'+f[0]+'</summary><p>'+f[1]+'</p></details>'}).join('');
   $('contactline').innerHTML='Or write to <a href="mailto:'+EVENT.email+'">'+EVENT.email+'</a>.';
   function depthLabels(){document.querySelectorAll('[data-depth]').forEach(function(el){var k=el.dataset.depth,p=k==='welcome'?QE*(WA+WB)/2:STOPS[k];el.textContent=depthOf(iv(CS,warp(p/QE)))+' m below the surface'})}
@@ -845,6 +861,26 @@ var EVENT={
     place.forEach(function(p){var sh=shapes[p[0]];['pcl','pcd'].forEach(function(cls,j){var im=mk('image',{'class':cls,x:p[1],y:p[2],width:sh[0]*C,height:sh[1]*C,preserveAspectRatio:'none',style:'image-rendering:pixelated',opacity:p[3]});
       im.setAttribute('href',urls[p[0]][j]);$('clouds').appendChild(im)})})})();
 
+  /* ---------- pixel birds ----------
+     Little gulls drawn as crisp pixel paths (filled with --ink, so they're dark by day and pale by night).
+     Each flock crosses from the right edge to the left on its own loop; reduced motion leaves them parked in the sky. */
+  (function(){
+    var UP=["#.........#",".#.......#.","..##...##..","..#####....","..........."],
+        DN=["...........","..#####....","..##...##..",".#.......#.","#.........#"];
+    function path(rows){var d='';rows.forEach(function(r,y){for(var x=0;x<r.length;x++)if(r[x]==='#')d+='M'+x+' '+y+'h1v1h-1z'});return d}
+    var dUp=path(UP),dDn=path(DN),
+        /* flocks: [x, y, size of a pixel, seconds per crossing, start offset (s), [[dx,dy] per bird]] */
+        flocks=[[620,70,3.4,30,-4,[[0,0],[34,18],[30,-14]]],
+                [300,150,2.6,38,-21,[[0,0],[26,10]]],
+                [820,40,2.2,44,-33,[[0,0]]],
+                [120,105,3,34,-12,[[0,0],[28,-12],[56,4],[30,16]]]];
+    flocks.forEach(function(f){
+      var g=mk('g',{'class':'bird',style:'--dur:'+f[3]+'s;--dl:'+f[4]+'s'});
+      f[5].forEach(function(o,i){
+        var b=mk('g',{transform:'translate('+(f[0]+o[0])+' '+(f[1]+o[1])+') scale('+f[2]+')',style:'--fl:'+(.55+.12*((i*7)%3))+'s'});
+        b.appendChild(mk('path',{'class':'w0',d:dUp}));b.appendChild(mk('path',{'class':'w1',d:dDn}));g.appendChild(b)});
+      $('birds').appendChild(g)})})();
+
   /* ---------- pixel bubbles: rings of 3-unit pixels ---------- */
   (function(){var PB=3,cache={};function ring(r){if(cache[r])return cache[r];var d='',x,y;for(y=-r-1;y<=r;y++)for(x=-r-1;x<=r;x++){var q=Math.hypot(x+.5,y+.5);
       if((q<=r+.5&&q>=r-.5)||(x===-Math.ceil(r/2)&&y===-Math.ceil(r/2)))d+='M'+x+' '+y+'h1v1h-1z'}return cache[r]=d}
@@ -868,8 +904,9 @@ var EVENT={
   function pick(i){
     var n=EVENT.tracks.length;i=(i+n)%n;sel=i;var t=EVENT.tracks[i];
     crits.forEach(function(c,k){c.g.classList.toggle('on',k===i);c.g.setAttribute('aria-pressed',k===i)});CR.classList.add('has-sel');
-    $('tuse').setAttribute('href','#'+t[2]);$('h-track').textContent=t[0];$('tspons').innerHTML='Presented by <b></b>';$('tspons').firstElementChild.textContent=t[3];$('tdesc').textContent=t[4];
+    $('tuse').setAttribute('href','#'+t[2]);$('tspons').innerHTML='Presented by <b></b>';$('tspons').firstElementChild.textContent=t[3];$('tdesc').textContent=t[4];
     var tc=$('tcard');tc.classList.remove('pop');void tc.offsetWidth;tc.classList.add('pop');
+    trackSeq.play(t[0]);
   }
   function unpick(){if(sel<0||wideTracks())return;var was=sel;sel=-1;CR.classList.remove('has-sel');crits.forEach(function(c){c.g.classList.remove('on');c.g.setAttribute('aria-pressed',false)});crits[was].g.focus({preventScroll:true})}
   $('tclose').addEventListener('click',unpick);
@@ -1043,6 +1080,36 @@ var EVENT={
   }
   var typeStep=typewriter(cap),typeTrack=typewriter($('trackhead'));
 
+  /* ---------- card reveal: title types out -> copy (.rv) fades up -> stat numbers scramble briefly, then their labels appear ----------
+     Plays when the card comes into view (and, for the track card, every time a creature is picked). */
+  function cardSeq(root,h){
+    var still=matchMedia('(prefers-reduced-motion: reduce)').matches,timers=[],text=h.textContent,played=false,
+        CHAR=55,SCR=420,TICK=45;/* ms per typed letter, ms each number scrambles, ms between scramble frames */
+    h.innerHTML='<span class="tw" aria-hidden="true"><span class="tw-t"></span><span class="tw-c"></span><span class="tw-r"></span></span><span class="sr"></span>';
+    var T=h.querySelector('.tw-t'),R=h.querySelector('.tw-r'),C=h.querySelector('.tw-c'),S=h.querySelector('.sr');
+    function at(ms,f){timers.push(setTimeout(f,still?0:ms))}
+    function q(s){return [].slice.call(root.querySelectorAll(s))}
+    /* the cursor shows only while typing; it disappears once the title is fully written */
+    function type(k){T.textContent=text.slice(0,k);R.textContent=text.slice(k);C.classList.toggle('typing',k<text.length);C.style.display=k>=text.length&&k>0?'none':''}
+    function reset(){timers.forEach(clearTimeout);timers=[];type(0);S.textContent=text;
+      q('.rv').forEach(function(e){e.classList.remove('in')});
+      q('.num').forEach(function(b){b.classList.remove('go');if(b.dataset.v!=null)b.textContent=b.dataset.v});
+      q('.lbl').forEach(function(e){e.classList.remove('in')})}
+    function play(t){if(t!=null)text=t;played=true;reset();
+      for(var k=1;k<=text.length;k++)(function(k){at(k*CHAR,function(){type(k)})})(k);
+      var t1=text.length*CHAR+150;
+      q('.rv').forEach(function(e,i){e.style.transitionDelay=still?'0s':(i*.12).toFixed(2)+'s';at(t1,function(){e.classList.add('in')})});
+      q('.num').forEach(function(b,i){var v=b.dataset.v=b.dataset.v||b.textContent,lbl=b.parentNode.querySelector('.lbl'),t2=t1+380+i*160;
+        at(t2,function(){b.classList.add('go')});
+        if(!still)for(var s=0;s<SCR;s+=TICK)at(t2+s,function(){b.textContent=v.replace(/\d/g,function(){return Math.floor(Math.random()*10)})});
+        at(t2+SCR,function(){b.textContent=v;if(lbl)lbl.classList.add('in')})})}
+    reset();
+    return {play:play,
+      /* v: the card's on-screen amount; replays on each fresh arrival */
+      vis:function(v){if(v<.02){if(played){played=false;reset()}}else if(v>.3&&!played)play()}}
+  }
+  var aboutSeq=cardSeq($('p-about'),$('h-about')),trackSeq=cardSeq($('tcard'),$('h-track'));
+
   fit();if(document.fonts)document.fonts.ready.then(fit);
 
   /* ---------- pointer ---------- */
@@ -1135,7 +1202,7 @@ var EVENT={
     /* tracks section: creatures replace the fish */
     aboutFish.style.opacity=(.9*win(q,.15,.43)).toFixed(3);
     subStep(cl((q-.16)/.05),cl((q-.38)/.1));
-    var tw=win(q,.49,.77);if(wideTracks()&&sel<0&&tw>.02)pick(0);
+    var tw=win(q,.49,.77);if(wideTracks()&&sel<0&&tw>.02)pick(0);trackSeq.vis(sel<0?0:tw);aboutSeq.vis(win(q,.17,.41));
     /* the centred card sits where the anchor hangs, so the anchor steps aside on wide screens */
     var ao=wideTracks()?(1-tw).toFixed(3):'';$('drop').style.opacity=ao;$('rope').style.opacity=ao;openAmt+=((sel>=0?1:0)-openAmt)*.18;applyCrits(openAmt);
     $('fish').style.opacity=1-tw;CR.style.opacity=tw;CR.style.pointerEvents=tw>.6?'auto':'none';CR.style.visibility=tw<.02?'hidden':'visible';
