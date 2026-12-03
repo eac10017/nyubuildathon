@@ -196,6 +196,10 @@ details p{margin:8px 0 2px;font-size:.96rem}
 .sparkle{transform-box:fill-box;transform-origin:center}
 
 .cap .at{display:flex;justify-content:center;align-items:center;gap:8px;margin:0 0 16px;font-family:var(--mono);font-style:normal;font-size:.8rem;color:var(--glow)}
+.tw-r{visibility:hidden}
+.tw-c{display:inline-block;width:.42em;height:.9em;margin:0 .04em;vertical-align:-.08em;background:var(--glow);box-shadow:0 0 10px var(--glow);animation:caret 1s steps(1) infinite}
+.tw-c.typing{animation:none}
+@keyframes caret{50%{opacity:0}}
 .cap .at::before{content:"";width:8px;height:8px;background:var(--glow);box-shadow:0 0 8px var(--glow)}
 
 /* ---------- nav ---------- */
@@ -517,7 +521,7 @@ h1{white-space:nowrap;font-size:clamp(1.8rem,8.4vw,6rem)}
     </g>
   </svg>
 
-  <div class="cap" id="cap" role="heading" aria-level="2"><span class="at" data-depth="welcome"></span>Welcome to the deep end.</div>
+  <div class="cap" id="cap" role="heading" aria-level="2"><span class="at" data-depth="welcome"></span><span class="tw" aria-hidden="true"><span class="tw-t"></span><span class="tw-c"></span><span class="tw-r">Welcome to the deep end.</span></span><span class="sr">Welcome to the deep end.</span></div>
 
   <!-- depth gauge -->
   <div class="gauge" id="gauge" aria-label="Depth gauge">
@@ -543,7 +547,7 @@ h1{white-space:nowrap;font-size:clamp(1.8rem,8.4vw,6rem)}
   </section>
 
   <!-- Tracks -->
-  <div class="trackhead" id="trackhead"><h2>Pick your track</h2></div>
+  <div class="trackhead" id="trackhead"><h2><span class="tw" aria-hidden="true"><span class="tw-t"></span><span class="tw-c"></span><span class="tw-r">Pick your track</span></span><span class="sr">Pick your track</span></h2></div>
   <section class="log" id="p-tracks" aria-labelledby="h-track" aria-live="polite">
     <button class="x" id="tclose" type="button" aria-label="Close track details">&times;</button>
     <p class="at" data-depth="tracks"></p>
@@ -998,16 +1002,23 @@ var EVENT={
       var W=innerWidth,H=innerHeight,w,l,t;
       var navT=document.querySelector('nav').getBoundingClientRect().top;
       if(W<=820){w=Math.min(W-32,440);l=(W-w)/2;t=document.querySelector('.top').getBoundingClientRect().bottom+14}
-      else{var g=$('gauge'),gl=g.offsetParent?g.getBoundingClientRect().left+(W<=1180?60:150):24,cardL=$('p-about').getBoundingClientRect().left-28,
-          ab=anc.getBoundingClientRect().bottom+56,room=Math.max(140,navT-24-ab);
-        w=Math.min(cardL-gl,room*GW/GH,620);l=gl+(cardL-gl-w)/2;t=ab+Math.max(0,(room-w*GH/GW)/2)}
+      else{/* big: fills the band from just under the top bar down to the nav, tucking its nose behind the About card */
+        var g=$('gauge'),gx=g.offsetParent?g.getBoundingClientRect().left:16,gl=gx+(W<=1180?60:150),cardL=$('p-about').getBoundingClientRect().left,cardR=cardL+150,
+          top=Math.max(document.querySelector('.top').getBoundingClientRect().bottom+8,H*.1),room=Math.max(160,navT-70-top);
+        w=Math.min(cardR-gl,room*GW/GH,1300);
+        /* centred between the depth gauge and the About card's left edge, nose still tucked behind the card */
+        l=Math.max(gx,Math.min(cardR-w,(gx+cardL)/2-w/2));t=top+Math.max(0,(room-w*GH/GW)/2)}
       SUB.style.width=w.toFixed(0)+'px';SUB.style.left=l.toFixed(0)+'px';SUB.style.top=t.toFixed(0)+'px';SUB.style.setProperty('--sl',l.toFixed(0)+'px')}
     var laid=false,last=0,shown=false;addEventListener('resize',function(){laid=false});
     var HOLD=4.2,FADE=1;/* seconds a photo stays, seconds per fade */
-    return function(v){
+    /* v: fade-in amount on arriving at About; ex: 0..1 as you scroll on past About, driving the sub off to the right */
+    return function(v,ex){
       var now=performance.now()/1000,dt=Math.min(.1,now-(last||now));last=now;
-      SUB.style.opacity=Math.min(1,v*1.4).toFixed(3);SUB.style.visibility=v<.02?'hidden':'visible';
+      var gone=ex>=1;
+      SUB.style.opacity=Math.min(1,v*1.4).toFixed(3);SUB.style.visibility=(v<.02||gone)?'hidden':'visible';
+      SUB.style.translate=ex>0?(Math.pow(ex,1.4)*(innerWidth-(parseFloat(SUB.style.left)||0)+40)).toFixed(1)+'px 0':'';
       if(v<.02){if(shown){shown=false;SUB.classList.remove('in')}return}
+      if(gone)return;
       /* measure once the scene has settled at the stop, then glide in */
       if(!shown&&v>.35){if(!laid){layout();laid=true}void SUB.offsetWidth;SUB.classList.add('in');shown=true}
       else if(!laid&&shown){layout();laid=true}
@@ -1017,6 +1028,20 @@ var EVENT={
         if(p.phase===0&&p.at>HOLD){p.phase=1;p.at=0;p.im.classList.remove('on')}
         else if(p.phase===1&&p.at>FADE){p.phase=0;p.at=-FADE;p.pic=nextPic();p.im.setAttribute('href',pics[p.pic]);p.im.classList.add('on')}})}
   })();
+
+  /* ---------- typewriter headings ("Welcome to the deep end.", "Pick your track") ----------
+     Each types itself out every time it comes into view; the untyped rest stays laid out (invisible) so the line never shifts. */
+  function typewriter(el){
+    var T=el.querySelector('.tw-t'),R=el.querySelector('.tw-r'),C=el.querySelector('.tw-c'),TXT=R.textContent,
+        CPS=1000/70,still=matchMedia('(prefers-reduced-motion: reduce)').matches,t0=0,n=-1;
+    function show(k){if(k===n)return;n=k;T.textContent=TXT.slice(0,k);R.textContent=TXT.slice(k);C.classList.toggle('typing',k<TXT.length)}
+    show(0);
+    return function(cv){
+      if(cv<.02){t0=0;show(0);return}
+      if(!t0){if(cv<.3)return;t0=performance.now()-(still?1e9:0)}
+      show(Math.min(TXT.length,Math.floor((performance.now()-t0)/1000*CPS)))}
+  }
+  var typeStep=typewriter(cap),typeTrack=typewriter($('trackhead'));
 
   fit();if(document.fonts)document.fonts.ready.then(fit);
 
@@ -1102,19 +1127,19 @@ var EVENT={
     rope.setAttribute('x2',(312+50*Math.sin(ar)*s).toFixed(1));rope.setAttribute('y2',(346+50*(1-Math.cos(ar))*s+d-7*s).toFixed(1));bob2.style.setProperty('--b',1-.95*sm(cur/.2));
     sw.style.setProperty('--a',((7-4.5*sm(q/.18)-1*sm((q-.4)/.4)-1.5*sm((q-.85)/.15))*(1-land)).toFixed(3));
     var hv=1-cl(u/(WA*.75));hero.style.opacity=hv;hero.style.visibility=hv<.01?'hidden':'visible';
-    var cv=cl((u-.03)/.03)*(1-cl((u-WB)/.025));cap.style.opacity=cv;cap.style.visibility=cv<.02?'hidden':'visible';cap.style.transform='translateY('+((1-cv)*(u<WA?24:-24)).toFixed(1)+'px)';
+    var cv=cl((u-.03)/.03)*(1-cl((u-WB)/.025));cap.style.opacity=cv;cap.style.visibility=cv<.02?'hidden':'visible';cap.style.transform='translateY('+((1-cv)*(u<WA?24:-24)).toFixed(1)+'px)';typeStep(cv);
     panels.forEach(function(P){var v=win(q,P[1],P[2]),el=P[0];el.style.opacity=v;el.style.setProperty('--ty',((1-v)*28).toFixed(1)+'px');el.style.visibility=v<.02?'hidden':'visible';el.style.pointerEvents=v>.6?'auto':'none'});
     var dep=depthOf(c);$('read').textContent=dep+' m';$('chip').textContent=dep+' m';$('mark').style.top=(cur*100)+'%';$('gfill').style.height=(cur*100)+'%';
     $('gauge').style.opacity=.55+.45*cl(q*8);
     setSec(q<.12?'home':q<.46?'about':q<.82?'tracks':cur<.9?'contact':'sponsors');
     /* tracks section: creatures replace the fish */
     aboutFish.style.opacity=(.9*win(q,.15,.43)).toFixed(3);
-    subStep(win(q,.16,.42));
+    subStep(cl((q-.16)/.05),cl((q-.38)/.1));
     var tw=win(q,.49,.77);if(wideTracks()&&sel<0&&tw>.02)pick(0);
     /* the centred card sits where the anchor hangs, so the anchor steps aside on wide screens */
     var ao=wideTracks()?(1-tw).toFixed(3):'';$('drop').style.opacity=ao;$('rope').style.opacity=ao;openAmt+=((sel>=0?1:0)-openAmt)*.18;applyCrits(openAmt);
     $('fish').style.opacity=1-tw;CR.style.opacity=tw;CR.style.pointerEvents=tw>.6?'auto':'none';CR.style.visibility=tw<.02?'hidden':'visible';
-    var th=$('trackhead');th.style.opacity=tw;th.style.visibility=tw<.02?'hidden':'visible';
+    var th=$('trackhead');th.style.opacity=tw;th.style.visibility=tw<.02?'hidden':'visible';typeTrack(tw);
     var pv=wideTracks()?tw:tw*openAmt,pt2=$('p-tracks');pt2.style.opacity=pv;pt2.style.setProperty('--ty',((1-pv)*28).toFixed(1)+'px');pt2.style.visibility=pv<.02?'hidden':'visible';pt2.style.pointerEvents=pv>.6?'auto':'none';
     /* fish scatter from pointer */
     var w=ptr&&Date.now()-ptr.t<4000?world(ptr.x,ptr.y):null;
